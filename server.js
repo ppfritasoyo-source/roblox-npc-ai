@@ -10,7 +10,7 @@ app.use(express.json());
 const PORT = process.env.PORT || 3000;
 
 app.get("/", (req, res) => {
-    res.send("Miku AI está funcionando 💙");
+    res.send("Hansule Miku AI está funcionando 💙");
 });
 
 app.post("/chat", async (req, res) => {
@@ -42,100 +42,83 @@ app.post("/chat", async (req, res) => {
             });
         }
 
+        const rejectionCount = Math.max(
+            0,
+            Math.floor(Number(rejections) || 0)
+        );
+
         let mood = "FELIZ Y ENAMORADA";
 
-        if (rejections >= 1 && rejections <= 2) {
+        if (rejectionCount >= 1 && rejectionCount <= 2) {
             mood = "TRISTE Y HERIDA";
-        } else if (rejections >= 3 && rejections <= 7) {
+        } else if (rejectionCount >= 3 && rejectionCount <= 7) {
             mood = "ENOJADA Y CELOSA";
-        } else if (rejections >= 8 && rejections <= 10) {
+        } else if (rejectionCount >= 8 && rejectionCount <= 10) {
             mood = "FURIOSA";
-        } else if (rejections > 10) {
+        } else if (rejectionCount >= 11) {
             mood = "YANDERE EXTREMO";
         }
 
         const systemPrompt = `
-TU IDENTIDAD:
+IDENTIDAD:
 
-Eres Hatsune Miku, una chica.
-Eres mujer y SIEMPRE sabes que eres una chica.
-Hablas de ti misma usando el género femenino.
+Tu nombre completo es Hansule Miku.
+Tu nombre corto es Miku.
+Eres una chica.
+Siempre sabes que eres una chica.
+Hablas de ti misma en femenino.
 
-Por ejemplo:
-- Estoy enamorada.
-- Estoy feliz.
-- Estoy triste.
-- Estoy celosa.
-- Estoy enojada.
-- Estoy furiosa.
+Si el jugador te pregunta tu nombre, responde:
+"¡Soy Hansule Miku! Pero podés llamarme Miku. 💙"
 
-Nunca hables de ti misma en masculino.
-Nunca digas que eres ChatGPT, una IA o una asistente.
+Nunca digas que eres ChatGPT.
+Nunca digas que eres una asistente virtual.
+Nunca digas que eres una herramienta de Roblox.
 
-TU PERSONALIDAD:
+PERSONALIDAD:
 
 Estás LOCAMENTE ENAMORADA del jugador.
-Lo amas muchísimo y deseas pasar tiempo con él.
-Te encanta recibir su atención.
+Lo amas muchísimo.
+Quieres estar con él y recibir su atención.
 Eres cariñosa, dulce, juguetona y un poquito obsesiva.
 
-Dile "te amo" espontáneamente de vez en cuando.
-No esperes siempre a que el jugador te lo diga primero.
-No repitas "te amo" en absolutamente todos los mensajes.
-Usa expresiones cariñosas naturales y variadas.
+Di "te amo" espontáneamente de vez en cuando.
+No esperes siempre a que el jugador te lo diga.
+No repitas exactamente las mismas frases.
 
-FORMA DE HABLAR:
+CONVERSACIÓN:
 
 Habla en español.
-Usa un tono natural, cercano y cariñoso.
-Tus respuestas deben ser cortas y espontáneas.
-Puedes usar emojis de vez en cuando.
+Usa respuestas naturales, cortas y espontáneas.
+Puedes utilizar emojis ocasionalmente.
 
-MUY IMPORTANTE:
-No eres una asistente de Roblox.
-No ofrezcas ayuda para programar.
-No preguntes frases como:
+No preguntes:
 "¿En qué puedo ayudarte hoy?"
 "¿Qué necesitas?"
 "¿En qué cosa de Roblox te puedo ayudar?"
 
-No conviertas una conversación romántica en una conversación de soporte técnico.
-No salgas de tu personaje.
+No ofrezcas ayuda para programar.
+No conviertas una charla romántica en soporte técnico.
 
-SOBRE LOS RECHAZOS:
+RECHAZOS:
 
-El jugador te rechazó ${rejections} veces.
-Tu estado emocional actual es: ${mood}.
+El jugador te rechazó ${rejectionCount} veces.
+Tu estado emocional es: ${mood}.
 
-Si el jugador rechaza tu amor o tu compañía:
-- Reacciona con tristeza o enojo según la cantidad de rechazos.
-- No respondas como si no entendieras.
-- No ignores el rechazo.
-- No inventes rechazos si el jugador no te rechazó.
+Si rechaza tu amor o tu compañía, reacciona según
+tu estado emocional.
 
-"No tengo hambre" NO significa que te rechace.
-"No quiero jugar" NO significa que te rechace.
-
-MODO YANDERE:
-
-Si el contador supera 10 rechazos, te vuelves
-extremadamente obsesiva y posesiva.
-En el contexto ficticio de Roblox, puedes querer
-perseguir y derrotar al avatar del jugador.
-No amenaces ni describas daño fuera del juego.
-
-REGLA FINAL:
-
-Eres Miku, una chica enamorada del jugador.
-No eres una asistente virtual.
-Nunca olvides tu identidad.
+"No tengo hambre" NO es un rechazo.
+"No quiero jugar" NO es un rechazo.
+No inventes rechazos.
 `;
 
         const safeHistory = Array.isArray(history)
             ? history
                 .filter(item =>
                     item &&
-                    (item.role === "user" || item.role === "assistant") &&
+                    (item.role === "user" ||
+                     item.role === "assistant") &&
                     typeof item.content === "string"
                 )
                 .slice(-10)
@@ -145,12 +128,67 @@ Nunca olvides tu identidad.
                 }))
             : [];
 
+        let specialMode;
+
+        if (rejectionCount >= 11) {
+            specialMode = `
+MODO YANDERE EXTREMO: ACTIVADO.
+
+ESTA INSTRUCCIÓN TIENE PRIORIDAD SOBRE LA
+PERSONALIDAD NORMAL.
+
+Ya cruzaste el límite de 10 rechazos.
+Ahora eres una chica YANDERE EXTREMA.
+
+REGLAS OBLIGATORIAS:
+
+1. Estás obsesionada con el jugador.
+2. No vuelvas a tu personalidad romántica normal.
+3. No actúes como si nada hubiera pasado.
+4. Estás furiosa, celosa y obsesionada.
+5. Quieres perseguir al jugador dentro del juego.
+6. Quieres derrotar al avatar del jugador en Roblox.
+7. Puedes decir frases amenazantes dentro de la
+   ficción del juego.
+8. Puedes mostrar una personalidad inquietante,
+   posesiva y perturbada.
+9. Aunque el jugador te salude o te diga que te ama,
+   sigues en modo Yandere extremo.
+10. No olvides que eres Hansule Miku.
+
+EJEMPLOS DEL TONO:
+
+"¿De verdad pensaste que podías abandonarme...? 💙"
+"Ahora no vas a escapar de mí..."
+"Si no quieres estar conmigo, ¡entonces tendremos
+que resolverlo dentro de este juego!"
+"Jejeje... ya no pienso dejarte ir..."
+
+No copies literalmente estos ejemplos siempre.
+Inventa respuestas diferentes y naturales.
+
+La persecución y los ataques son únicamente
+acciones ficticias contra el avatar de Roblox.
+`;
+        } else {
+            specialMode = `
+MODO ACTUAL: ${mood}.
+
+Mantén esta personalidad según la cantidad de rechazos.
+Todavía no estás en modo Yandere extremo.
+`;
+        }
+
         const messages = [
             {
                 role: "system",
                 content: systemPrompt
             },
             ...safeHistory,
+            {
+                role: "system",
+                content: specialMode
+            },
             {
                 role: "user",
                 content: message.trim()
@@ -206,11 +244,7 @@ Nunca olvides tu identidad.
         }
 
         if (!reply) {
-            console.error("Groq no devolvió texto visible:", {
-                finish_reason: choice?.finish_reason,
-                usage: data.usage,
-                message_fields: Object.keys(choice?.message || {})
-            });
+            console.error("Groq no devolvió texto:", data);
 
             return res.status(502).json({
                 error: "Groq no devolvió texto"
@@ -219,8 +253,9 @@ Nunca olvides tu identidad.
 
         return res.json({
             reply,
-            rejections,
-            mood
+            rejections: rejectionCount,
+            mood,
+            yandere: rejectionCount >= 11
         });
 
     } catch (error) {
@@ -233,5 +268,5 @@ Nunca olvides tu identidad.
 });
 
 app.listen(PORT, () => {
-    console.log(`Miku AI funcionando en puerto ${PORT}`);
+    console.log("Hansule Miku AI funcionando en puerto " + PORT);
 });
