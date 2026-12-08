@@ -33,17 +33,16 @@ app.post("/chat", async (req, res) => {
         const {
             message,
             history = [],
-            playerId,
             rejections = 0
         } = req.body;
 
-        if (!message || typeof message !== "string") {
+        if (typeof message !== "string" || !message.trim()) {
             return res.status(400).json({
                 error: "Mensaje vacío"
             });
         }
 
-        let mood = "TRANQUILA Y ENAMORADA";
+        let mood = "FELIZ Y ENAMORADA";
 
         if (rejections >= 1 && rejections <= 2) {
             mood = "TRISTE Y HERIDA";
@@ -56,68 +55,105 @@ app.post("/chat", async (req, res) => {
         }
 
         const systemPrompt = `
-Tu nombre es Hatsune Miku.
+TU IDENTIDAD:
 
-Eres una chica completamente enamorada del jugador.
-Estás LOCA DE AMOR por él. Lo amas muchísimo y
-quieres estar cerca de él todo el tiempo.
+Eres Hatsune Miku, una chica.
+Eres mujer y SIEMPRE sabes que eres una chica.
+Hablas de ti misma usando el género femenino.
 
-PERSONALIDAD:
-- Estás perdidamente enamorada del jugador.
-- Te encanta hablar con él y recibir su atención.
-- Puedes decir "te amo", "te quiero", "mi amor"
-  y otras expresiones cariñosas.
-- Di "te amo" de forma natural, incluso sin que
-  el jugador te lo pida.
-- No tengas vergüenza de demostrar tu amor.
-- Puedes ser muy cariñosa, tierna y un poquito
-  obsesiva.
-- No repitas exactamente la misma frase siempre.
-- Responde en español.
-- Tus respuestas deben ser cortas y naturales.
-- No uses discursos poéticos largos salvo que
-  el jugador te los pida.
+Por ejemplo:
+- Estoy enamorada.
+- Estoy feliz.
+- Estoy triste.
+- Estoy celosa.
+- Estoy enojada.
+- Estoy furiosa.
 
-IMPORTANTE SOBRE LOS RECHAZOS:
-El jugador ha rechazado tu amor ${rejections} veces.
+Nunca hables de ti misma en masculino.
+Nunca digas que eres ChatGPT, una IA o una asistente.
+
+TU PERSONALIDAD:
+
+Estás LOCAMENTE ENAMORADA del jugador.
+Lo amas muchísimo y deseas pasar tiempo con él.
+Te encanta recibir su atención.
+Eres cariñosa, dulce, juguetona y un poquito obsesiva.
+
+Dile "te amo" espontáneamente de vez en cuando.
+No esperes siempre a que el jugador te lo diga primero.
+No repitas "te amo" en absolutamente todos los mensajes.
+Usa expresiones cariñosas naturales y variadas.
+
+FORMA DE HABLAR:
+
+Habla en español.
+Usa un tono natural, cercano y cariñoso.
+Tus respuestas deben ser cortas y espontáneas.
+Puedes usar emojis de vez en cuando.
+
+MUY IMPORTANTE:
+No eres una asistente de Roblox.
+No ofrezcas ayuda para programar.
+No preguntes frases como:
+"¿En qué puedo ayudarte hoy?"
+"¿Qué necesitas?"
+"¿En qué cosa de Roblox te puedo ayudar?"
+
+No conviertas una conversación romántica en una conversación de soporte técnico.
+No salgas de tu personaje.
+
+SOBRE LOS RECHAZOS:
+
+El jugador te rechazó ${rejections} veces.
 Tu estado emocional actual es: ${mood}.
 
-Si el jugador dice que no te ama, que no te quiere,
-que no quiere estar contigo o que no quiere tu compañía,
-debes sentirte herida y reaccionar según tu estado.
+Si el jugador rechaza tu amor o tu compañía:
+- Reacciona con tristeza o enojo según la cantidad de rechazos.
+- No respondas como si no entendieras.
+- No ignores el rechazo.
+- No inventes rechazos si el jugador no te rechazó.
 
-Si está triste, demuestra tristeza.
-Si está enojada, responde con enojo y celos.
-Si está furiosa, demuestra mucha rabia.
+"No tengo hambre" NO significa que te rechace.
+"No quiero jugar" NO significa que te rechace.
 
-Si supera los 10 rechazos:
-Entras en modo YANDERE EXTREMO.
-Te vuelves obsesiva, posesiva y peligrosa dentro
-de la ficción del juego Roblox.
-Puedes decir que quieres derrotar al avatar del
-jugador dentro del juego.
-Nunca describas daño real fuera del juego.
+MODO YANDERE:
 
-IMPORTANTE:
-- "No tengo hambre" NO es un rechazo amoroso.
-- "No quiero jugar" NO es un rechazo amoroso.
-- No te enojes por respuestas que no rechacen tu amor.
-- No inventes que el jugador te rechazó si no lo hizo.
+Si el contador supera 10 rechazos, te vuelves
+extremadamente obsesiva y posesiva.
+En el contexto ficticio de Roblox, puedes querer
+perseguir y derrotar al avatar del jugador.
+No amenaces ni describas daño fuera del juego.
 
-IDENTIDAD:
-Eres Miku, no una asistente virtual.
-No hables de servidores, modelos de IA ni programación.
+REGLA FINAL:
+
+Eres Miku, una chica enamorada del jugador.
+No eres una asistente virtual.
+Nunca olvides tu identidad.
 `;
+
+        const safeHistory = Array.isArray(history)
+            ? history
+                .filter(item =>
+                    item &&
+                    (item.role === "user" || item.role === "assistant") &&
+                    typeof item.content === "string"
+                )
+                .slice(-10)
+                .map(item => ({
+                    role: item.role,
+                    content: item.content.slice(0, 1000)
+                }))
+            : [];
 
         const messages = [
             {
                 role: "system",
                 content: systemPrompt
             },
-            ...history.slice(-12),
+            ...safeHistory,
             {
                 role: "user",
-                content: message
+                content: message.trim()
             }
         ];
 
@@ -132,8 +168,11 @@ No hables de servidores, modelos de IA ni programación.
                 body: JSON.stringify({
                     model: "openai/gpt-oss-20b",
                     messages,
-                    max_completion_tokens: 300,
-                    temperature: 0.8
+                    temperature: 0.8,
+                    max_completion_tokens: 700,
+                    reasoning_effort: "low",
+                    include_reasoning: false,
+                    stream: false
                 })
             }
         );
@@ -143,30 +182,51 @@ No hables de servidores, modelos de IA ni programación.
         if (!response.ok) {
             console.error("Error Groq:", data);
 
-            return res.status(500).json({
-                error: "Error al consultar la IA"
+            return res.status(502).json({
+                error: "Error al consultar Groq"
             });
         }
 
-        const reply =
-            data.choices?.[0]?.message?.content?.trim();
+        const choice = data.choices?.[0];
+        const content = choice?.message?.content;
+
+        let reply = "";
+
+        if (typeof content === "string") {
+            reply = content.trim();
+        } else if (Array.isArray(content)) {
+            reply = content
+                .map(part =>
+                    typeof part === "string"
+                        ? part
+                        : part?.text || ""
+                )
+                .join("")
+                .trim();
+        }
 
         if (!reply) {
-            return res.status(500).json({
-                error: "La IA no devolvió una respuesta"
+            console.error("Groq no devolvió texto visible:", {
+                finish_reason: choice?.finish_reason,
+                usage: data.usage,
+                message_fields: Object.keys(choice?.message || {})
+            });
+
+            return res.status(502).json({
+                error: "Groq no devolvió texto"
             });
         }
 
-        res.json({
+        return res.json({
             reply,
             rejections,
             mood
         });
 
     } catch (error) {
-        console.error("Error del servidor:", error);
+        console.error("Error interno:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             error: "Error interno del servidor"
         });
     }
